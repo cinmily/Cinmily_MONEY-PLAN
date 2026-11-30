@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFCF6">
+<title>小日子記帳本</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 日系繪本、溫柔可愛，像冰箱上貼著的手帳（資料存在 Google 試算表）
+IDEA: 一本畫著小熊的家用帳簿，每一頁是一天
+PICTURE: 首頁的小場景（兩隻熊、啤酒乾杯、禮物、海浪），情侶頁是乖乖與貓貓
+COLOUR and TYPE: 和紙白底、墨灰粗線、珊瑚／山吹／水色／若竹平塗；Huninn
+LAYOUT: 手機單欄，固定頂部選單，日期 → 場景 → 記一筆 → 明細 → 配比 → 月小結
+*/
+:root{
+  color-scheme:light;
+  --paper:#FFFCF6; --ink:#3E3A39; --text:#333333; --sub:#808080;
+  --coral:#F2A497; --yellow:#F6D27A; --water:#A8D3E6; --green:#B9DAA5; --brown:#D2A679;
+  --line:3px solid var(--ink); --thin:2.5px solid var(--ink);
+  --r:24px; --shadow:4px 4px 0 var(--ink);
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{scroll-padding-top:90px}
+body{
+  background:var(--paper); color:var(--text); overflow-x:clip;
+  font-family:"Huninn",Calibri,"Microsoft JhengHei","微軟正黑體",sans-serif;
+  -webkit-tap-highlight-color:transparent; line-height:1.45;
+}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:480px;margin:0 auto;padding:0 16px}
+
+/* 頂端固定選單 */
+.topbar{position:fixed;inset:0 0 auto 0;z-index:20;background:var(--paper);border-bottom:var(--line);padding:max(10px,env(safe-area-inset-top)) 0 10px}
+.topbar .wrap{display:flex;align-items:center;gap:10px}
+.tabs{flex:1;display:flex;gap:8px}
+.tab{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border:var(--line);border-radius:999px;background:#fff;color:var(--ink);padding:8px 0;font-size:16px;min-height:44px}
+.tab svg{width:22px;height:22px}
+.tab.on{background:var(--yellow);box-shadow:3px 3px 0 var(--ink);transform:translate(-1px,-1px)}
+body[data-mode="couple"] .tab.on{background:var(--coral)}
+.calm-btn{width:44px;height:44px;flex:none;border:var(--line);border-radius:50%;background:#fff;display:grid;place-items:center;padding:0}
+.calm-btn svg{width:24px;height:24px}
+body.calm .calm-btn{background:var(--water)}
+main.wrap{padding-top:calc(max(10px,env(safe-area-inset-top)) + 74px);padding-bottom:40px}
+
+/* 日期切換 */
+.datebar{display:flex;align-items:center;gap:10px;margin:6px 0 4px}
+.arrow{width:44px;height:44px;flex:none;border:var(--line);border-radius:50%;background:#fff;font-size:22px;line-height:1;color:var(--ink);display:grid;place-items:center;padding:0}
+.arrow:active{transform:scale(.92)}
+.date-label{flex:1;position:relative;border:var(--line);border-radius:999px;background:#fff;padding:8px 6px;text-align:center;color:var(--ink)}
+.date-label b{display:block;font-size:20px;font-weight:normal;letter-spacing:.5px}
+.date-label small{color:var(--sub);font-size:13px}
+.date-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;border:0}
+.date-input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;opacity:0;cursor:pointer}
+.today-link{display:block;margin:0 auto 4px;border:0;background:none;color:var(--sub);font-size:13px;text-decoration:underline;text-underline-offset:3px;min-height:28px}
+.today-link[hidden]{display:none}
+
+/* 卡片 */
+.card{background:#fff;border:var(--line);border-radius:var(--r);padding:16px;margin:16px 0;box-shadow:var(--shadow);position:relative}
+.card h2{font-size:17px;font-weight:normal;margin:0 0 12px;color:var(--ink);display:flex;align-items:center;gap:8px}
+.card h2 .dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);background:var(--yellow);flex:none}
+
+/* 首圖 */
+.hero{padding:10px 14px 14px}
+.sync{display:table;margin:6px auto 0;border:2px solid var(--ink);border-radius:999px;background:var(--paper);font-size:13px;padding:3px 12px;color:var(--ink);min-height:30px}
+.sync.ok{background:var(--green)} .sync.warn{background:var(--yellow)} .sync.bad{background:var(--coral)}
+.scene{display:block;width:100%;height:auto}
+.hero-title{text-align:center;color:var(--ink);font-size:16px;margin:2px 0 0}
+.chara{display:flex;justify-content:center;gap:6px;margin:6px 0 2px}
+.chara[hidden]{display:none}
+.chara button{border:2px solid var(--ink);border-radius:999px;background:#fff;font-size:13px;padding:2px 12px;min-height:30px}
+.chara button.on{background:var(--water)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.stat{border:var(--thin);border-radius:16px;padding:6px 4px;text-align:center}
+.stat small{display:block;font-size:12px;color:var(--text)}
+.stat b{font-weight:normal;font-size:18px;color:var(--ink);white-space:nowrap}
+.stat.in{background:var(--green)} .stat.out{background:var(--coral)} .stat.bal{background:var(--paper)}
+
+/* 表單 */
+.field-label{font-size:14px;color:var(--sub);margin:14px 0 6px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg button{border:var(--line);border-radius:999px;background:#fff;padding:7px 0;font-size:16px;color:var(--ink);min-height:44px}
+.seg button.on{background:var(--yellow)}
+.seg button.on[data-type="expense"]{background:var(--coral)}
+.seg button.on[data-type="income"]{background:var(--green)}
+.amount{width:100%;border:var(--line);border-radius:18px;background:var(--paper);padding:10px 16px;font-size:32px;color:var(--ink);outline:none;text-align:right}
+.amount:focus{background:#FFF6E0}
+.amount.shake{animation:shake .4s}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tile{border:var(--thin);border-radius:16px;background:#fff;padding:6px 0 4px;display:flex;flex-direction:column;align-items:center;font-size:14px;color:var(--ink)}
+.tile svg{width:36px;height:36px}
+.tile.on{box-shadow:3px 3px 0 var(--ink);transform:translate(-1px,-1px)}
+.tile.on.c-coral{background:var(--coral)} .tile.on.c-yellow{background:var(--yellow)}
+.tile.on.c-water{background:var(--water)} .tile.on.c-green{background:var(--green)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:var(--thin);border-radius:999px;background:#fff;padding:5px 14px;font-size:15px;color:var(--ink);min-height:38px}
+.chip.on{background:var(--yellow)}
+.chip.on.payer{background:var(--water)}
+.note{width:100%;border:var(--thin);border-radius:14px;background:var(--paper);padding:9px 14px;font-size:16px;outline:none}
+.submit{width:100%;margin-top:18px;border:var(--line);border-radius:18px;background:var(--coral);padding:12px 0;font-size:18px;color:var(--ink);box-shadow:3px 3px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+.submit.income{background:var(--green)}
+.submit:active{transform:translate(3px,3px);box-shadow:none}
+.submit:disabled{opacity:.6}
+
+/* 明細 */
+.list{list-style:none;margin:0;padding:0}
+.rec{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:2px dashed #D9D4CC}
+.rec:last-child{border-bottom:0}
+.rec-ic{width:44px;height:44px;flex:none;border:var(--thin);border-radius:14px;display:grid;place-items:center}
+.rec-ic svg{width:32px;height:32px}
+.bg-coral{background:var(--coral)} .bg-yellow{background:var(--yellow)} .bg-water{background:var(--water)} .bg-green{background:var(--green)}
+.rec-main{flex:1}
+.rec-main b{display:block;font-weight:normal;color:var(--ink);font-size:16px}
+.rec-main small{display:block;color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec-amt{font-size:17px;color:var(--ink);white-space:nowrap}
+.rec-amt.in::before{content:"+"} .rec-amt.out::before{content:"−"}
+.del{border:var(--thin);border-radius:999px;background:#fff;font-size:12px;padding:3px 8px;color:var(--sub);flex:none;min-height:30px}
+.del.armed{background:var(--coral);color:var(--ink)}
+.rec.new{animation:pop .5s}
+.empty{text-align:center;color:var(--sub);font-size:14px;padding:4px 0 8px}
+.empty svg{width:130px;height:90px;display:block;margin:0 auto 4px}
+
+/* 花費配比 */
+.range{text-align:center;color:var(--sub);font-size:13px;margin:10px 0 4px}
+.donut-box{position:relative;width:220px;max-width:100%;margin:4px auto 6px;aspect-ratio:1}
+.donut-box svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.slice{transition:opacity .2s;cursor:pointer}
+.slice.dim{opacity:.3}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
+.donut-center small{font-size:13px;color:var(--sub)}
+.donut-center b{font-weight:normal;font-size:22px;color:var(--ink);white-space:nowrap}
+.donut-center span{font-size:13px;color:var(--text)}
+.legend{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.lg{display:grid;grid-template-columns:20px 3.2em minmax(0,1fr) 3em 5.2em;align-items:center;gap:8px;border:2px solid transparent;border-radius:14px;background:none;padding:5px 6px;text-align:left;font-size:14px;color:var(--text);min-height:40px}
+.lg.on{border-color:var(--ink);background:var(--paper)}
+.lg.dim{opacity:.45}
+.lg svg{width:20px;height:20px}
+.lg .track{height:14px;border:2px solid var(--ink);border-radius:999px;background:var(--paper);overflow:hidden}
+.lg .fill{height:100%;border-right:2px solid var(--ink)}
+.lg .pct{text-align:right;color:var(--ink)}
+.lg .amt{text-align:right;color:var(--ink);white-space:nowrap}
+
+/* 月小結 */
+.sum-row{display:flex;justify-content:space-between;font-size:15px;padding:3px 0}
+.sum-row span:last-child{color:var(--ink);white-space:nowrap}
+.settle{margin-top:12px;border:var(--thin);border-radius:18px;background:var(--paper);padding:12px;display:flex;gap:12px;align-items:center}
+.settle svg{width:54px;height:54px;flex:none}
+.settle p{margin:0;font-size:14px}
+.settle p b{font-weight:normal;color:var(--ink);font-size:17px}
+.copy{margin-top:12px;width:100%;border:var(--thin);border-radius:14px;background:#fff;padding:8px 0;font-size:15px;color:var(--ink);min-height:44px}
+.csv-box{width:100%;height:120px;margin-top:8px;border:var(--thin);border-radius:12px;padding:8px;font-size:13px;background:var(--paper)}
+.csv-box[hidden]{display:none}
+.cloud summary{list-style:none;display:flex;align-items:center;gap:8px;font-size:17px;color:var(--ink);cursor:pointer;min-height:36px}
+.cloud summary::-webkit-details-marker{display:none}
+.cloud summary::after{content:"＋";margin-left:auto}
+.cloud details[open] summary::after{content:"－"}
+.cloud .dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);background:var(--water);flex:none}
+.hint{font-size:13px;color:var(--sub);margin:8px 0 0}
+.copy.ghost{color:var(--sub)}
+.copy[hidden]{display:none}
+.foot{text-align:center;color:var(--sub);font-size:13px;margin-top:6px}
+
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,160%);background:var(--yellow);border:var(--line);border-radius:999px;padding:8px 20px;color:var(--ink);box-shadow:3px 3px 0 var(--ink);transition:transform .3s;z-index:30;white-space:nowrap}
+.toast.show{transform:translate(-50%,0)}
+
+/* 動畫 */
+.a{transform-box:fill-box;transform-origin:50% 100%}
+.bob{animation:bob 2.6s ease-in-out infinite}
+.wiggle{animation:wiggle 2.2s ease-in-out infinite}
+.drift{animation:drift 9s ease-in-out infinite}
+.floaty{animation:floaty 2.4s ease-in-out infinite}
+.clinkL{animation:clinkL 2.4s ease-in-out infinite;transform-origin:100% 100%}
+.clinkR{animation:clinkR 2.4s ease-in-out infinite;transform-origin:0% 100%}
+.splash{animation:splash 2.4s ease-out infinite;transform-origin:50% 100%}
+.waveA{animation:waveA 3.6s ease-in-out infinite}
+.d1{animation-delay:-.6s}.d2{animation-delay:-1.3s}
+.bounce{animation:bounce .55s cubic-bezier(.3,1.4,.5,1)}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(-3deg)}}
+@keyframes wiggle{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes drift{0%,100%{transform:translateX(0)}50%{transform:translateX(18px)}}
+@keyframes floaty{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-6px) scale(1.08)}}
+@keyframes clinkL{0%,30%,100%{transform:rotate(-14deg)}48%,56%{transform:rotate(6deg)}}
+@keyframes clinkR{0%,30%,100%{transform:rotate(14deg)}48%,56%{transform:rotate(-6deg)}}
+@keyframes splash{0%,44%{opacity:0;transform:translateY(6px) scale(.5)}54%{opacity:1;transform:translateY(0) scale(1)}80%,100%{opacity:0;transform:translateY(-8px) scale(1)}}
+@keyframes waveA{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-4px) rotate(2deg)}}
+@keyframes bounce{0%{transform:translateY(0) scale(1)}30%{transform:translateY(-12px) scale(.97,1.04)}55%{transform:translateY(0) scale(1.04,.96)}75%{transform:translateY(-4px) scale(1)}100%{transform:translateY(0)}}
+@keyframes pop{0%{transform:scale(.85);opacity:0}60%{transform:scale(1.03);opacity:1}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body.calm *,body.calm *::before,body.calm *::after{animation:none!important;transition:none!important}
+
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:3px dashed var(--ink);outline-offset:3px}
+</style>
+</head>
+<body data-mode="personal">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- 圖表用斜紋：同色系第二組類別 -->
+    <pattern id="p-coral" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#F2A497"/><path d="M0 0v8" stroke="#3E3A39" stroke-width="2.4" opacity=".45"/></pattern>
+    <pattern id="p-yellow" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#F6D27A"/><path d="M0 0v8" stroke="#3E3A39" stroke-width="2.4" opacity=".45"/></pattern>
+    <pattern id="p-water" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#A8D3E6"/><path d="M0 0v8" stroke="#3E3A39" stroke-width="2.4" opacity=".45"/></pattern>
+    <pattern id="p-green" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#B9DAA5"/><path d="M0 0v8" stroke="#3E3A39" stroke-width="2.4" opacity=".45"/></pattern>
+
+    <symbol id="i-food" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M24 6c4 0 17 21 17 28 0 5-4 7-17 7S7 39 7 34C7 27 20 6 24 6z" fill="#fff"/><path d="M17 31h14v10H17z" fill="#3E3A39"/>
+      <circle cx="19" cy="23.5" r="1.7" fill="#3E3A39" stroke="none"/><circle cx="29" cy="23.5" r="1.7" fill="#3E3A39" stroke="none"/>
+      <circle cx="15.5" cy="27.5" r="2.2" fill="#F2A497" stroke="none"/><circle cx="32.5" cy="27.5" r="2.2" fill="#F2A497" stroke="none"/></g></symbol>
+    <symbol id="i-bus" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="6" y="8" width="36" height="29" rx="8" fill="#F6D27A"/><rect x="11" y="13" width="11" height="9" rx="2.5" fill="#A8D3E6"/><rect x="26" y="13" width="11" height="9" rx="2.5" fill="#A8D3E6"/>
+      <path d="M6 29h36"/><circle cx="15" cy="39" r="4" fill="#fff"/><circle cx="33" cy="39" r="4" fill="#fff"/></g></symbol>
+    <symbol id="i-suitcase" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M18 14v-4h12v4"/><rect x="7" y="14" width="34" height="25" rx="6" fill="#A8D3E6"/><path d="M17 14v25M31 14v25"/><path d="M13 42h4M31 42h4"/></g></symbol>
+    <symbol id="i-house" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M11 21 24 10l13 11v18H11z" fill="#B9DAA5"/><path d="M6 24 24 9l18 15"/><rect x="20" y="27" width="8" height="12" rx="2" fill="#F6D27A"/></g></symbol>
+    <symbol id="i-doc" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M11 6h18l8 8v27H11z" fill="#fff"/><path d="M29 6v8h8"/><path d="M17 21h13M17 28h8"/><circle cx="34" cy="36" r="7" fill="#F6D27A"/><path d="M34 33v6"/></g></symbol>
+    <symbol id="i-med" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M18 13V9h12v4"/><rect x="7" y="13" width="34" height="26" rx="7" fill="#fff"/><path d="M21 19h6v4h4v6h-4v4h-6v-4h-4v-6h4z" fill="#F2A497" stroke-width="2.5"/></g></symbol>
+    <symbol id="i-pig" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M14 20l-2-8 8 4z" fill="#F2A497"/><path d="M15 37v4M31 37v4"/><ellipse cx="23" cy="27" rx="16" ry="12" fill="#F2A497"/><rect x="36" y="23" width="7" height="8" rx="3" fill="#F2A497"/>
+      <path d="M19 17h8"/><circle cx="30" cy="24" r="1.6" fill="#3E3A39" stroke="none"/></g></symbol>
+    <symbol id="i-ball" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="24" cy="24" r="16" fill="#A8D3E6"/><path d="M24 8c-7 5-7 27 0 32M24 8c7 5 7 27 0 32M8.5 20h31"/></g></symbol>
+    <symbol id="i-coin" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="24" cy="24" r="15" fill="#F6D27A"/><circle cx="24" cy="24" r="9"/><path d="M24 19.5v9"/></g></symbol>
+    <symbol id="i-star" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M24 6l5.2 10.8 11.8 1.4-8.8 8 2.4 11.8L24 32.2 13.4 38l2.4-11.8-8.8-8 11.8-1.4z" fill="#F6D27A"/></g></symbol>
+    <symbol id="i-gift" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M24 14c-3-8-12-7-9-1zM24 14c3-8 12-7 9-1z" fill="#F6D27A"/><rect x="8" y="20" width="32" height="20" rx="4" fill="#F2A497"/><rect x="6" y="14" width="36" height="8" rx="3" fill="#F2A497"/><path d="M20 14h8v26h-8z" fill="#F6D27A"/></g></symbol>
+    <symbol id="i-leaf" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M10 38C10 18 22 10 40 9c0 18-8 30-28 29z" fill="#B9DAA5"/><path d="M10 38 27 21"/></g></symbol>
+    <symbol id="i-solo" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="12" cy="15" r="6" fill="#fff"/><circle cx="36" cy="15" r="6" fill="#fff"/><circle cx="24" cy="27" r="15" fill="#fff"/>
+      <circle cx="18.5" cy="25" r="1.8" fill="#3E3A39" stroke="none"/><circle cx="29.5" cy="25" r="1.8" fill="#3E3A39" stroke="none"/><ellipse cx="24" cy="31" rx="2.6" ry="1.8" fill="#3E3A39" stroke="none"/></g></symbol>
+    <symbol id="i-duo" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M24 40S7 30 7 18c0-6 5-10 10-10 4 0 6 2 7 5 1-3 3-5 7-5 5 0 10 4 10 10 0 12-17 22-17 22z" fill="#F2A497"/></g></symbol>
+    <symbol id="i-calm" viewBox="0 0 48 48"><g fill="none" stroke="#3E3A39" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M33 30A14 14 0 0 1 18 12a14 14 0 1 0 15 18z" fill="#F6D27A"/><path d="M36 10v6M33 13h6"/></g></symbol>
+  </defs>
+</svg>
+
+<header class="topbar">
+  <div class="wrap">
+    <nav class="tabs" role="tablist" aria-label="記帳本切換">
+      <button class="tab" role="tab" data-mode="personal"><svg aria-hidden="true"><use href="#i-solo"/></svg>個人記帳</button>
+      <button class="tab" role="tab" data-mode="couple"><svg aria-hidden="true"><use href="#i-duo"/></svg>情侶記帳</button>
+    </nav>
+    <button class="calm-btn" id="calmBtn" aria-pressed="false" title="減少動態效果"><svg aria-hidden="true"><use href="#i-calm"/></svg><span class="sr">減少動態效果</span></button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="datebar" aria-label="日期切換">
+    <button class="arrow" id="prevDay" aria-label="前一天">‹</button>
+    <div class="date-label" id="dateLabel">
+      <b id="dateText"></b><small id="weekText"></small>
+      <input type="date" class="date-input" id="dateInput" aria-label="選擇日期">
+    </div>
+    <button class="arrow" id="nextDay" aria-label="後一天">›</button>
+  </section>
+  <button class="today-link" id="todayBtn" hidden>回到今天</button>
+
+  <div id="dayWrap">
+    <section class="card hero" id="hero">
+      <div id="scene"></div>
+      <p class="hero-title" id="heroTitle"></p>
+      <button type="button" class="sync" id="sync">讀取中…</button>
+      <div class="chara" id="chara" hidden>
+        <button type="button" data-chara="bear">小熊</button>
+        <button type="button" data-chara="rabbit">小兔</button>
+      </div>
+      <div class="stats">
+        <div class="stat in"><small>今日收入</small><b id="dIn">$0</b></div>
+        <div class="stat out"><small>今日支出</small><b id="dOut">$0</b></div>
+        <div class="stat bal"><small>結餘</small><b id="dBal">$0</b></div>
+      </div>
+    </section>
+
+    <form class="card" id="form" autocomplete="off">
+      <h2><span class="dot"></span>記一筆</h2>
+      <div class="seg" id="typeSeg">
+        <button type="button" data-type="expense">支出</button>
+        <button type="button" data-type="income">收入</button>
+      </div>
+      <div class="field-label">金額</div>
+      <input class="amount" id="amount" type="text" inputmode="numeric" placeholder="0" aria-label="金額">
+      <div class="field-label">類別</div>
+      <div class="tiles" id="catBox"></div>
+      <div class="field-label">項目</div>
+      <div class="chips" id="itemBox"></div>
+      <div id="payerWrap">
+        <div class="field-label">付款人</div>
+        <div class="chips" id="payerBox"></div>
+      </div>
+      <div class="field-label" id="payLabel">付款方式</div>
+      <div class="chips" id="payBox"></div>
+      <div class="field-label">備註</div>
+      <input class="note" id="note" type="text" maxlength="40" placeholder="例如：巷口拉麵">
+      <button class="submit" id="submitBtn" type="submit">記一筆支出</button>
+    </form>
+
+    <section class="card">
+      <h2><span class="dot" style="background:var(--water)"></span>今日明細</h2>
+      <ul class="list" id="list"></ul>
+    </section>
+  </div>
+
+  <section class="card" id="chartCard">
+    <h2><span class="dot" style="background:var(--coral)"></span>花費配比</h2>
+    <div class="seg three" id="periodSeg">
+      <button type="button" data-period="day">今日</button>
+      <button type="button" data-period="week">本週</button>
+      <button type="button" data-period="month">本月</button>
+    </div>
+    <p class="range" id="rangeText"></p>
+    <div class="donut-box" id="donutBox">
+      <svg id="donut" viewBox="0 0 220 220" role="img" aria-label="支出分類圓餅圖"></svg>
+      <div class="donut-center"><small id="dcLabel">支出</small><b id="dcValue">$0</b><span id="dcPct"></span></div>
+    </div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="dot" style="background:var(--green)"></span><span id="monthTitle"></span></h2>
+    <div class="sum-row"><span>本月收入</span><span id="mIn"></span></div>
+    <div class="sum-row"><span>本月支出</span><span id="mOut"></span></div>
+    <div class="sum-row"><span>本月結餘</span><span id="mBal"></span></div>
+    <div id="settle"></div>
+    <button type="button" class="copy" id="copyBtn">複製全部紀錄（可直接貼到 Excel）</button>
+    <textarea class="csv-box" id="csvBox" readonly hidden aria-label="紀錄文字"></textarea>
+  </section>
+  <section class="card cloud">
+    <details id="cloudBox">
+      <summary><span class="dot"></span>雲端同步（Google 試算表）</summary>
+      <p class="hint">貼上 Apps Script 部署後的網址和你設定的密碼。這些只存在這台裝置，每台手機或電腦設定一次。</p>
+      <label class="field-label" for="cfgUrl" style="display:block">網頁應用程式網址</label>
+      <input class="note" id="cfgUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec">
+      <label class="field-label" for="cfgPw" style="display:block">個人帳本密碼（另一半的手機不用填）</label>
+      <input class="note" id="cfgPw" type="password" autocomplete="off">
+      <label class="field-label" for="cfgCpw" style="display:block">情侶帳本密碼（沒填就用個人密碼）</label>
+      <input class="note" id="cfgCpw" type="password" autocomplete="off">
+      <button type="button" class="copy" id="cfgSave">儲存並連線</button>
+      <button type="button" class="copy" id="cfgUpload" hidden>把這台裝置的紀錄上傳到雲端</button>
+      <button type="button" class="copy ghost" id="cfgClear">中斷連線（雲端資料會保留）</button>
+    </details>
+  </section>
+  <p class="foot" id="foot"></p>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+/* ===== 設定：依照 Excel 欄位 ===== */
+const CATS = {
+  expense: [
+    {k:'飲食', icon:'food',     c:'coral',  s:0, items:['餐廳','小吃','酒精','超市、市場']},
+    {k:'交通', icon:'bus',      c:'yellow', s:0, items:['捷運','公車','計程車','加油']},
+    {k:'旅遊', icon:'suitcase', c:'water',  s:0, items:['住宿','機票','門票','伴手禮']},
+    {k:'家用', icon:'house',    c:'green',  s:0, items:['日用品','水電','房租','網路']},
+    {k:'貸款', icon:'doc',      c:'yellow', s:1, items:['留學貸'], solo:1},
+    {k:'醫療', icon:'med',      c:'coral',  s:1, items:['看診','藥品','保健']},
+    {k:'理財', icon:'pig',      c:'green',  s:1, items:['備用金','存錢']},
+    {k:'娛樂', icon:'ball',     c:'water',  s:1, items:['電影','運動','遊戲','禮物']},
+  ],
+  income: [
+    {k:'薪資', icon:'coin', c:'yellow', s:0, items:['月薪','加班費']},
+    {k:'獎金', icon:'star', c:'coral',  s:0, items:['年終','績效']},
+    {k:'禮金', icon:'gift', c:'coral',  s:1, items:['紅包','禮物']},
+    {k:'其他', icon:'leaf', c:'green',  s:0, items:['利息','退款','二手']},
+  ]
+};
+const HEX = {coral:'#F2A497', yellow:'#F6D27A', water:'#A8D3E6', green:'#B9DAA5'};
+const fillOf = c => c.s ? `url(#p-${c.c})` : HEX[c.c];
+const PAYS   = ['國泰Cube卡','中信Line卡','Line Pay點數','現金'];
+const PAYERS = ['乖乖','貓貓'];
+const WEEK   = ['日','一','二','三','四','五','六'];
+
+/* ===== 工具 ===== */
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('zh-TW');
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const mem = {};
+const store = {
+  get(k, f){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : (mem[k] ?? f); }catch(e){ return mem[k] ?? f; } },
+  set(k, v){ mem[k] = v; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const catOf = (type, k) => CATS[type].find(c => c.k === k) || CATS[type][0];
+const catsFor = type => CATS[type].filter(c => !c.solo || S.mode === 'personal');
+const sum = list => list.reduce((s,r) => s + r.amount, 0);
+
+/* ===== 狀態 ===== */
+const today = new Date(); today.setHours(0,0,0,0);
+const S = {
+  mode: store.get('bk_mode','personal') === 'couple' ? 'couple' : 'personal',
+  chara: store.get('bk_chara','bear') === 'rabbit' ? 'rabbit' : 'bear',
+  date: new Date(today), period: 'day', focus: null,
+  type: 'expense', cat: '飲食', item: '餐廳', payer: '乖乖', pay: '現金',
+  newId: null, armed: null
+};
+/* 資料：雲端（Claude 資料庫）優先，沒有時存在這台裝置 */
+const DATA = {personal: [], couple: []};
+const SYNC = {personal: 'off', couple: 'off'};   // off | loading | ok | error
+let CFG = Object.assign({url:'', pw:'', cpw:''}, store.get('bk_cfg', {}) || {});
+const tokenOf = m => m === 'personal' ? CFG.pw : (CFG.cpw || CFG.pw);
+const cloudOn = m => !!(CFG.url && tokenOf(m));
+const clean = (r, id) => {
+  if(!r || !/^\d{4}-\d\d-\d\d$/.test(String(r.date))) return null;
+  return {
+    id: String(id ?? r.id), t: Number(r.t) || 0, date: String(r.date),
+    type: r.type === 'income' ? 'income' : 'expense', amount: Math.max(0, Number(r.amount) || 0),
+    cat: String(r.cat ?? ''), item: String(r.item ?? ''), pay: String(r.pay ?? ''),
+    payer: String(r.payer ?? ''), note: String(r.note ?? '').slice(0, 60)
+  };
+};
+const keyOf = m => (cloudOn(m) ? 'bk_cache_' : 'bk_records_') + m;
+const loadLocal = m => { DATA[m] = (store.get(keyOf(m), []) || []).map(r => clean(r)).filter(Boolean); };
+const persist = m => store.set(keyOf(m), DATA[m]);
+loadLocal('personal'); loadLocal('couple');
+const recs = () => DATA[S.mode];
+
+/* ===== 角色插圖 ===== */
+function bear(cx, cy, r, fill, muzzle){
+  return `<g>
+    <circle cx="${cx-r*.72}" cy="${cy-r*.68}" r="${r*.34}" fill="${fill}"/>
+    <circle cx="${cx+r*.72}" cy="${cy-r*.68}" r="${r*.34}" fill="${fill}"/>
+    <circle cx="${cx-r*.72}" cy="${cy-r*.68}" r="${r*.14}" fill="#F2A497" stroke="none"/>
+    <circle cx="${cx+r*.72}" cy="${cy-r*.68}" r="${r*.14}" fill="#F2A497" stroke="none"/>
+    <ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${r*.9}" fill="${fill}"/>
+    <ellipse cx="${cx}" cy="${cy+r*.32}" rx="${r*.38}" ry="${r*.27}" fill="${muzzle}" stroke-width="2"/>
+    <ellipse cx="${cx}" cy="${cy+r*.22}" rx="${r*.12}" ry="${r*.08}" fill="#3E3A39" stroke="none"/>
+    <path d="M${cx-r*.13} ${cy+r*.38}q${r*.13} ${r*.13} ${r*.26} 0" stroke-width="2"/>
+    <circle cx="${cx-r*.38}" cy="${cy-r*.06}" r="${r*.08}" fill="#3E3A39" stroke="none"/>
+    <circle cx="${cx+r*.38}" cy="${cy-r*.06}" r="${r*.08}" fill="#3E3A39" stroke="none"/>
+    <circle cx="${cx-r*.64}" cy="${cy+r*.24}" r="${r*.13}" fill="#F2A497" stroke="none"/>
+    <circle cx="${cx+r*.64}" cy="${cy+r*.24}" r="${r*.13}" fill="#F2A497" stroke="none"/>
+  </g>`;
+}
+function rabbit(cx, cy, r, fill){
+  return `<g>
+    <ellipse cx="${cx-r*.42}" cy="${cy-r*1.2}" rx="${r*.24}" ry="${r*.62}" fill="${fill}" transform="rotate(-8 ${cx-r*.42} ${cy-r*1.2})"/>
+    <ellipse cx="${cx+r*.42}" cy="${cy-r*1.2}" rx="${r*.24}" ry="${r*.62}" fill="${fill}" transform="rotate(8 ${cx+r*.42} ${cy-r*1.2})"/>
+    <ellipse cx="${cx-r*.42}" cy="${cy-r*1.16}" rx="${r*.1}" ry="${r*.42}" fill="#F2A497" stroke="none" transform="rotate(-8 ${cx-r*.42} ${cy-r*1.2})"/>
+    <ellipse cx="${cx+r*.42}" cy="${cy-r*1.16}" rx="${r*.1}" ry="${r*.42}" fill="#F2A497" stroke="none" transform="rotate(8 ${cx+r*.42} ${cy-r*1.2})"/>
+    <ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${r*.88}" fill="${fill}"/>
+    <path d="M${cx-r*.09} ${cy+r*.16}h${r*.18}l-${r*.09} ${r*.1}z" fill="#F2A497" stroke-width="1.5"/>
+    <path d="M${cx} ${cy+r*.26}q-${r*.1} ${r*.14}-${r*.2} ${r*.04}M${cx} ${cy+r*.26}q${r*.1} ${r*.14} ${r*.2} ${r*.04}" stroke-width="2"/>
+    <circle cx="${cx-r*.38}" cy="${cy-r*.06}" r="${r*.08}" fill="#3E3A39" stroke="none"/>
+    <circle cx="${cx+r*.38}" cy="${cy-r*.06}" r="${r*.08}" fill="#3E3A39" stroke="none"/>
+    <circle cx="${cx-r*.62}" cy="${cy+r*.22}" r="${r*.13}" fill="#F2A497" stroke="none"/>
+    <circle cx="${cx+r*.62}" cy="${cy+r*.22}" r="${r*.13}" fill="#F2A497" stroke="none"/>
+  </g>`;
+}
+const G = 'fill="none" stroke="#3E3A39" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
+const CLOUD = (x,y,cls) => `<g class="a drift ${cls||''}"><path d="M${x} ${y}a9 9 0 0 1 17-4 8 8 0 0 1 13 6 6 6 0 0 1-1 12h-25a7 7 0 0 1-4-14z" fill="#fff"/></g>`;
+
+function sceneSolo(){
+  return `<svg class="scene" viewBox="0 0 340 128" role="img" aria-label="白兔和棕兔，中間兩杯啤酒乾杯">
+  <g ${G}>
+    ${CLOUD(118,16)}${CLOUD(200,30,'d2')}
+    <circle cx="312" cy="22" r="12" fill="#F6D27A"/>
+    <g class="a bob">${rabbit(68, 90, 27, '#fff')}</g>
+    <g class="a bob d1">${rabbit(272, 90, 27, '#D2A679')}</g>
+    <!-- 啤酒乾杯 -->
+    <g transform="translate(9 0)">
+    <g class="a splash"><path d="M160 62l-2-8M166 61l2-9M171 64l6-6" stroke-width="2.5"/></g>
+    <g class="a clinkL">
+      <path d="M128 88h-5a5 5 0 0 0-5 5v6a5 5 0 0 0 5 5h5"/>
+      <rect x="128" y="80" width="26" height="36" rx="5" fill="#F6D27A"/>
+      <path d="M135 90v18M147 90v18" stroke-width="2" opacity=".5"/>
+      <path d="M126 82c-1-6 6-9 10-5 3-5 11-5 13 0 5-2 9 2 7 6z" fill="#fff"/>
+    </g>
+    <g class="a clinkR">
+      <path d="M194 88h5a5 5 0 0 1 5 5v6a5 5 0 0 1-5 5h-5"/>
+      <rect x="168" y="80" width="26" height="36" rx="5" fill="#F6D27A"/>
+      <path d="M175 90v18M187 90v18" stroke-width="2" opacity=".5"/>
+      <path d="M166 83c-2-4 2-8 7-6 2-5 10-5 13 0 4-4 11-2 10 5z" fill="#fff"/>
+    </g>
+    </g>
+    <path d="M8 116h324"/>
+  </g>
+  </svg>`;
+}
+function sceneDuo(){
+  const a = S.chara === 'rabbit' ? rabbit(105, 90, 28, '#fff') : bear(105, 90, 28, '#fff', '#FDF1DE');
+  const b = S.chara === 'rabbit' ? rabbit(235, 90, 28, '#D2A679') : bear(235, 90, 28, '#D2A679', '#F3DEC3');
+  return `<svg class="scene" viewBox="0 0 340 128" role="img" aria-label="乖乖（白色）和貓貓（棕色），中間有一顆愛心">
+  <g ${G}>
+    ${CLOUD(22,22)}
+    <path d="M8 118h324"/>
+    <g class="a bob">${a}</g>
+    <g class="a bob d1">${b}</g>
+  </g>
+  <g class="a floaty"><use href="#i-duo" x="152" y="56" width="36" height="36"/></g>
+  <g class="a wiggle d2"><use href="#i-coin" x="294" y="84" width="32" height="32"/></g>
+  </svg>`;
+}
+const EMPTY = `<svg viewBox="0 0 130 90" aria-hidden="true"><g ${G}><path d="M8 84h114"/>
+  <path d="M86 18h8l-8 8h8M100 6h6l-6 6h6" stroke-width="2.2"/>
+  <g class="a bob">${rabbit(62, 66, 18, '#fff')}</g></g></svg>`;
+
+/* ===== 繪製 ===== */
+function renderNav(){
+  document.body.dataset.mode = S.mode;
+  document.querySelectorAll('.tab').forEach(t => { const on = t.dataset.mode === S.mode; t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
+  renderScene();
+  $('#heroTitle').textContent = S.mode === 'couple' ? '乖乖 & 貓貓 的小日子' : 'Hi, Cinmily';
+  $('#chara').hidden = S.mode !== 'couple';
+  document.querySelectorAll('#chara button').forEach(b => b.classList.toggle('on', b.dataset.chara === S.chara));
+  $('#payerWrap').hidden = S.mode !== 'couple';
+}
+function renderScene(){ $('#scene').innerHTML = S.mode === 'couple' ? sceneDuo() : sceneSolo(); }
+
+function renderSync(){
+  const m = S.mode, el = $('#sync');
+  const map = {off:['未連雲端・點我設定','warn'], loading:['同步中…',''], ok:['已同步・點我重新整理','ok'], error:['同步失敗・點我重試','bad']};
+  const [t, c] = cloudOn(m) ? (map[SYNC[m]] || map.loading) : map.off;
+  el.textContent = t; el.className = 'sync ' + c;
+  $('#foot').textContent = cloudOn(m)
+    ? `${m === 'couple' ? '情侶' : '個人'}帳本存在你的 Google 試算表，換裝置也看得到。`
+    : '目前存在這台裝置的瀏覽器裡；在上方「雲端同步」連上 Google 試算表，就能跨裝置使用。';
+  const localCount = ['personal','couple'].reduce((n, k) => n + (store.get('bk_records_' + k, []) || []).length, 0);
+  $('#cfgUpload').hidden = !(CFG.url && localCount);
+  $('#cfgUpload').textContent = `把這台裝置的 ${localCount} 筆紀錄上傳到雲端`;
+}
+
+function renderDate(){
+  const d = S.date, isToday = ymd(d) === ymd(today);
+  $('#dateText').textContent = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+  $('#weekText').textContent = `星期${WEEK[d.getDay()]}${isToday ? '・今天' : ''}`;
+  $('#dateInput').value = ymd(d);
+  $('#todayBtn').hidden = isToday;
+}
+
+function renderForm(){
+  document.querySelectorAll('#typeSeg button').forEach(b => b.classList.toggle('on', b.dataset.type === S.type));
+  const list = catsFor(S.type);
+  const cat = list.find(c => c.k === S.cat) || list[0]; S.cat = cat.k;
+  $('#catBox').innerHTML = list.map(c =>
+    `<button type="button" class="tile c-${c.c}${c.k===cat.k?' on':''}" data-cat="${c.k}" aria-pressed="${c.k===cat.k}"><svg aria-hidden="true"><use href="#i-${c.icon}"/></svg>${c.k}</button>`).join('');
+  if(!cat.items.includes(S.item)) S.item = cat.items[0];
+  $('#itemBox').innerHTML = cat.items.map(v => `<button type="button" class="chip${v===S.item?' on':''}" data-item="${v}">${v}</button>`).join('');
+  $('#payerBox').innerHTML = PAYERS.map(v => `<button type="button" class="chip payer${v===S.payer?' on':''}" data-payer="${v}">${v}</button>`).join('');
+  $('#payLabel').textContent = S.type === 'income' ? '入帳方式' : '付款方式';
+  $('#payBox').innerHTML = PAYS.map(v => `<button type="button" class="chip${v===S.pay?' on':''}" data-pay="${v}">${v}</button>`).join('');
+  const btn = $('#submitBtn');
+  btn.textContent = S.type === 'income' ? '記一筆收入' : '記一筆支出';
+  btn.classList.toggle('income', S.type === 'income');
+}
+
+function renderDay(){
+  const day = ymd(S.date);
+  const list = recs().filter(r => r.date === day).sort((a,b) => b.t - a.t);
+  const inc = sum(list.filter(r => r.type==='income')), out = sum(list.filter(r => r.type==='expense'));
+  $('#dIn').textContent = money(inc); $('#dOut').textContent = money(out); $('#dBal').textContent = money(inc - out);
+  if(!list.length){ $('#list').innerHTML = `<li class="empty">${EMPTY}這天還沒有紀錄，記一筆吧！</li>`; return; }
+  $('#list').innerHTML = list.map(r => {
+    const c = catOf(r.type, r.cat);
+    const meta = [r.pay, S.mode==='couple' && r.payer ? `${r.payer}${r.type==='income'?'收':'付'}` : '', r.note].filter(Boolean).map(esc).join('・');
+    return `<li class="rec${r.id===S.newId?' new':''}">
+      <span class="rec-ic bg-${c.c}"><svg aria-hidden="true"><use href="#i-${c.icon}"/></svg></span>
+      <div class="rec-main"><b>${esc(r.cat)}・${esc(r.item)}</b><small>${meta}</small></div>
+      <div class="rec-amt ${r.type==='income'?'in':'out'}">${money(r.amount)}</div>
+      <button type="button" class="del${S.armed===r.id?' armed':''}" data-del="${esc(r.id)}">${S.armed===r.id?'確定刪除':'刪除'}</button>
+    </li>`;
+  }).join('');
+}
+
+/* 花費配比：今日 / 本週（週一起）/ 本月 */
+function periodRange(){
+  const d = S.date;
+  if(S.period === 'day') return {from: ymd(d), to: ymd(d), label: `${d.getMonth()+1}/${d.getDate()}（${WEEK[d.getDay()]}）`};
+  if(S.period === 'week'){
+    const s = new Date(d); s.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    const e = new Date(s); e.setDate(s.getDate() + 6);
+    return {from: ymd(s), to: ymd(e), label: `${s.getMonth()+1}/${s.getDate()} – ${e.getMonth()+1}/${e.getDate()}`};
+  }
+  const s = new Date(d.getFullYear(), d.getMonth(), 1), e = new Date(d.getFullYear(), d.getMonth()+1, 0);
+  return {from: ymd(s), to: ymd(e), label: `${d.getFullYear()}年${d.getMonth()+1}月`};
+}
+function renderChart(){
+  document.querySelectorAll('#periodSeg button').forEach(b => b.classList.toggle('on', b.dataset.period === S.period));
+  const rg = periodRange();
+  const list = recs().filter(r => r.type === 'expense' && r.date >= rg.from && r.date <= rg.to);
+  const total = sum(list);
+  const by = CATS.expense.map(c => ({c, v: sum(list.filter(r => r.cat === c.k))})).filter(x => x.v > 0).sort((a,b) => b.v - a.v);
+  const other = total - sum(by);
+  if(other > 0) by.push({c:{k:'其他', icon:'leaf', c:'green', s:1}, v: other});
+  if(S.focus && !by.some(x => x.c.k === S.focus)) S.focus = null;
+  $('#rangeText').textContent = `${rg.label}・共 ${list.length} 筆支出`;
+
+  const cx = 110, cy = 110, R = 100, r0 = 58;
+  const P = (rad, a) => `${(cx + rad*Math.cos(a)).toFixed(2)} ${(cy + rad*Math.sin(a)).toFixed(2)}`;
+  let svg;
+  if(!total){
+    svg = `<circle cx="${cx}" cy="${cy}" r="${(R+r0)/2}" fill="none" stroke="#E6E1D8" stroke-width="${R-r0}"/>
+           <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#3E3A39" stroke-width="2.5" stroke-dasharray="6 7"/>
+           <circle cx="${cx}" cy="${cy}" r="${r0}" fill="#fff" stroke="#3E3A39" stroke-width="2.5" stroke-dasharray="6 7"/>`;
+  } else if(by.length === 1){
+    const k = esc(by[0].c.k);
+    svg = `<circle class="slice" data-k="${k}" cx="${cx}" cy="${cy}" r="${R}" fill="${fillOf(by[0].c)}" stroke="#3E3A39" stroke-width="2.5"/>
+           <circle cx="${cx}" cy="${cy}" r="${r0}" fill="#fff" stroke="#3E3A39" stroke-width="2.5"/>`;
+  } else {
+    let a = -Math.PI/2;
+    svg = by.map(({c, v}) => {
+      const a2 = a + v/total*Math.PI*2, big = (a2 - a) > Math.PI ? 1 : 0;
+      const d = `M${P(R,a)}A${R} ${R} 0 ${big} 1 ${P(R,a2)}L${P(r0,a2)}A${r0} ${r0} 0 ${big} 0 ${P(r0,a)}Z`;
+      a = a2;
+      return `<path class="slice${S.focus && S.focus !== c.k ? ' dim' : ''}" data-k="${esc(c.k)}" d="${d}" fill="${fillOf(c)}" stroke="#3E3A39" stroke-width="2.5" stroke-linejoin="round"><title>${esc(c.k)} ${money(v)}</title></path>`;
+    }).join('');
+  }
+  $('#donut').innerHTML = svg;
+
+  const f = by.find(x => x.c.k === S.focus);
+  $('#dcLabel').textContent = f ? f.c.k : (S.period === 'day' ? '今日支出' : S.period === 'week' ? '本週支出' : '本月支出');
+  $('#dcValue').textContent = money(f ? f.v : total);
+  $('#dcPct').textContent = f ? `占 ${Math.round(f.v/total*100)}%` : (total ? `${by.length} 個類別` : '還沒有支出');
+
+  const max = by.length ? by[0].v : 1;
+  $('#legend').innerHTML = by.map(({c, v}) => {
+    const cls = S.focus === c.k ? ' on' : (S.focus ? ' dim' : '');
+    return `<button type="button" class="lg${cls}" data-k="${esc(c.k)}" aria-pressed="${S.focus===c.k}">
+      <svg aria-hidden="true"><rect x="1.5" y="1.5" width="17" height="17" rx="5" fill="${fillOf(c)}" stroke="#3E3A39" stroke-width="2.5"/></svg>
+      <span>${esc(c.k)}</span>
+      <span class="track"><span class="fill" style="display:block;width:${Math.max(3, Math.round(v/max*100))}%;background:${fillOf(c).startsWith('url') ? HEX[c.c] : fillOf(c)}${c.s ? ';background-image:repeating-linear-gradient(45deg,transparent 0 4px,rgba(62,58,57,.45) 4px 6px)' : ''}"></span></span>
+      <span class="pct">${Math.round(v/total*100)}%</span>
+      <span class="amt">${money(v)}</span></button>`;
+  }).join('');
+}
+
+function renderMonth(){
+  const y = S.date.getFullYear(), m = S.date.getMonth(), prefix = `${y}-${pad(m+1)}`;
+  const list = recs().filter(r => r.date.startsWith(prefix));
+  const exp = list.filter(r => r.type === 'expense');
+  const inc = sum(list.filter(r => r.type === 'income')), out = sum(exp);
+  $('#monthTitle').textContent = `${m+1}月 小結`;
+  $('#mIn').textContent = money(inc); $('#mOut').textContent = money(out); $('#mBal').textContent = money(inc - out);
+  if(S.mode !== 'couple'){ $('#settle').innerHTML = ''; return; }
+  const paid = PAYERS.map(p => sum(exp.filter(r => r.payer === p)));
+  const diff = (paid[0] - paid[1]) / 2;
+  let msg = '兩人付得一樣多，剛剛好！';
+  if(Math.abs(diff) >= 1){
+    const [from, to] = diff > 0 ? [PAYERS[1], PAYERS[0]] : [PAYERS[0], PAYERS[1]];
+    msg = `${from} 要給 ${to} <b>${money(Math.abs(diff))}</b>`;
+  }
+  $('#settle').innerHTML = `<div class="settle"><svg aria-hidden="true"><use href="#i-duo"/></svg><p>${PAYERS[0]}付 ${money(paid[0])}・${PAYERS[1]}付 ${money(paid[1])}<br>各分一半：${msg}</p></div>`;
+}
+
+function renderData(){ renderDay(); renderChart(); renderMonth(); S.newId = null; }
+function render(){ renderNav(); renderSync(); renderDate(); renderForm(); renderData(); }
+
+function bounce(){
+  ['#dateLabel','#dayWrap'].forEach(s => { const e = $(s); e.classList.remove('bounce'); void e.offsetWidth; e.classList.add('bounce'); });
+}
+function toast(t){
+  const el = $('#toast'); el.textContent = t; el.classList.add('show');
+  clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), 1800);
+}
+function setDate(d){ S.date = d; S.armed = null; S.focus = null; renderDate(); renderData(); bounce(); }
+function shiftDay(n){ const d = new Date(S.date); d.setDate(d.getDate() + n); setDate(d); }
+
+/* ===== 連到 Google 試算表（Apps Script） ===== */
+async function api(m, body){
+  const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 20000);
+  try{
+    const res = await fetch(CFG.url, {
+      method: 'POST', redirect: 'follow', signal: ctrl.signal,
+      headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: JSON.stringify(Object.assign({}, body, {book: m, token: tokenOf(m)}))
+    });
+    let j = null; try{ j = await res.json(); }catch(e){ throw new Error('回應看不懂，確認部署存取權是「任何人」'); }
+    if(!j || !j.ok) throw new Error((j && j.error) || '連線失敗');
+    return j;
+  }catch(e){
+    throw new Error(e.name === 'AbortError' ? '連線逾時' : (e.message === 'Failed to fetch' ? '連不上，檢查網址或網路' : e.message));
+  }finally{ clearTimeout(tm); }
+}
+async function refresh(m, quiet){
+  if(!cloudOn(m)){ SYNC[m] = 'off'; renderSync(); return false; }
+  SYNC[m] = 'loading'; renderSync();
+  try{
+    const j = await api(m, {action: 'list'});
+    DATA[m] = (j.rows || []).map(r => clean(r)).filter(Boolean); persist(m);
+    SYNC[m] = 'ok';
+    if(S.mode === m) renderData();
+    renderSync(); return true;
+  }catch(e){
+    SYNC[m] = 'error'; renderSync();
+    if(!quiet) toast('同步失敗：' + e.message);
+    return false;
+  }
+}
+async function addRec(r){
+  const m = S.mode;
+  DATA[m] = [...DATA[m], r]; persist(m); renderData();
+  if(!cloudOn(m)) return true;
+  try{ await api(m, {action: 'add', records: [r]}); SYNC[m] = 'ok'; renderSync(); return true; }
+  catch(e){
+    DATA[m] = DATA[m].filter(x => x.id !== r.id); persist(m); renderData();
+    SYNC[m] = 'error'; renderSync(); toast('沒有存成功：' + e.message); return false;
+  }
+}
+async function delRec(id){
+  const m = S.mode, old = DATA[m];
+  DATA[m] = old.filter(r => r.id !== id); persist(m); renderData();
+  if(!cloudOn(m)){ toast('已刪除'); return true; }
+  try{ await api(m, {action: 'delete', id}); toast('已刪除'); return true; }
+  catch(e){ DATA[m] = old; persist(m); renderData(); toast('沒有刪成功：' + e.message); return false; }
+}
+
+/* ===== 事件 ===== */
+document.querySelector('.tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab'); if(!t || t.dataset.mode === S.mode) return;
+  S.mode = t.dataset.mode; S.armed = null; S.focus = null; store.set('bk_mode', S.mode);
+  render(); bounce();
+  if(cloudOn(S.mode)) refresh(S.mode, true);
+});
+$('#chara').addEventListener('click', e => {
+  const b = e.target.closest('[data-chara]'); if(!b) return;
+  S.chara = b.dataset.chara; store.set('bk_chara', S.chara); renderNav();
+});
+$('#prevDay').onclick = () => shiftDay(-1);
+$('#nextDay').onclick = () => shiftDay(1);
+$('#todayBtn').onclick = () => setDate(new Date(today));
+$('#dateInput').addEventListener('click', e => { try{ e.target.showPicker(); }catch(err){} });
+$('#dateInput').addEventListener('change', e => {
+  if(!e.target.value) return;
+  const [y,m,d] = e.target.value.split('-').map(Number);
+  setDate(new Date(y, m-1, d));
+});
+let sx = null;
+$('#hero').addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, {passive:true});
+$('#hero').addEventListener('touchend', e => {
+  if(sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
+  if(Math.abs(dx) > 50) shiftDay(dx < 0 ? 1 : -1);
+});
+
+$('#form').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b || b.type === 'submit') return;
+  const d = b.dataset;
+  if(d.type){ if(d.type === S.type) return; S.type = d.type; S.cat = CATS[S.type][0].k; S.item = CATS[S.type][0].items[0]; }
+  else if(d.cat){ S.cat = d.cat; S.item = catOf(S.type, d.cat).items[0]; }
+  else if(d.item){ S.item = d.item; }
+  else if(d.payer){ S.payer = d.payer; }
+  else if(d.pay){ S.pay = d.pay; }
+  else return;
+  renderForm();
+});
+$('#amount').addEventListener('input', e => {
+  const raw = e.target.value.replace(/[^\d]/g,'').replace(/^0+(?=\d)/,'').slice(0, 9);
+  e.target.value = raw ? Number(raw).toLocaleString('zh-TW') : '';
+});
+$('#form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const a = $('#amount'), amt = Number(a.value.replace(/[^\d]/g,''));
+  if(!amt){ a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); a.focus(); toast('先輸入金額喔'); return; }
+  const r = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,6), t: Date.now(),
+    date: ymd(S.date), type: S.type, amount: amt, cat: catOf(S.type, S.cat).k, item: S.item,
+    pay: S.pay, payer: S.mode === 'couple' ? S.payer : '', note: $('#note').value.trim()
+  };
+  S.newId = r.id; a.value = ''; $('#note').value = '';
+  toast(r.type === 'income' ? '收入記好了！' : '支出記好了！');
+  await addRec(r);
+});
+$('#list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]'); if(!b) return;
+  const id = b.dataset.del;
+  if(S.armed !== id){ S.armed = id; renderDay(); return; }
+  S.armed = null;
+  delRec(id);
+});
+$('#periodSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-period]'); if(!b) return;
+  S.period = b.dataset.period; S.focus = null; renderChart();
+});
+function focusCat(k){ S.focus = (S.focus === k) ? null : k; renderChart(); }
+$('#legend').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if(b) focusCat(b.dataset.k); });
+$('#donut').addEventListener('click', e => { const p = e.target.closest('.slice'); if(p) focusCat(p.dataset.k); });
+
+/* 複製成 Excel 可貼上的格式（欄位同原表格） */
+$('#copyBtn').addEventListener('click', async () => {
+  const rows = [...recs()].sort((a,b) => a.date.localeCompare(b.date) || a.t - b.t);
+  if(!rows.length){ toast('還沒有紀錄可以複製'); return; }
+  const cell = v => String(v).replace(/[\t\n\r]/g, ' ');
+  const head = ['日期','支出、收入','金額','類別','項目','付款人','付款方式','備註'];
+  const text = [head, ...rows.map(r => [r.date, r.type==='income'?'收入':'支出', r.amount, r.cat, r.item, r.payer, r.pay, r.note])]
+    .map(row => row.map(cell).join('\t')).join('\n');
+  const box = $('#csvBox');
+  try{ await navigator.clipboard.writeText(text); box.hidden = true; toast(`已複製 ${rows.length} 筆，貼到 Excel 即可`); }
+  catch(err){ box.value = text; box.hidden = false; box.focus(); box.select(); toast('請長按全選後複製'); }
+});
+
+/* 減少動態效果 */
+const sysCalm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function setCalm(on){
+  document.body.classList.toggle('calm', on);
+  $('#calmBtn').setAttribute('aria-pressed', on);
+  $('#calmBtn').title = on ? '已減少動態效果（點一下恢復）' : '減少動態效果';
+}
+setCalm(store.get('bk_calm', sysCalm));
+$('#calmBtn').onclick = () => {
+  const on = !document.body.classList.contains('calm');
+  store.set('bk_calm', on); setCalm(on); toast(on ? '已減少動態效果' : '動畫打開了');
+};
+
+render();
+
+/* ===== 雲端設定 ===== */
+$('#cfgUrl').value = CFG.url; $('#cfgPw').value = CFG.pw; $('#cfgCpw').value = CFG.cpw;
+$('#sync').addEventListener('click', () => {
+  if(cloudOn(S.mode)){ refresh(S.mode); return; }
+  const box = $('#cloudBox'); box.open = true; box.scrollIntoView({behavior: 'smooth', block: 'start'});
+});
+$('#cfgSave').addEventListener('click', async () => {
+  const url = $('#cfgUrl').value.trim(), pw = $('#cfgPw').value.trim(), cpw = $('#cfgCpw').value.trim();
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)){ toast('網址要是 script.google.com 開頭、/exec 結尾'); return; }
+  if(!pw && !cpw){ toast('至少要填一個密碼'); return; }
+  CFG = {url, pw, cpw}; store.set('bk_cfg', CFG);
+  loadLocal('personal'); loadLocal('couple'); renderData();
+  const [p, c] = await Promise.all([refresh('personal', true), refresh('couple', true)]);
+  if(pw && !p) toast('個人帳本連不上，檢查網址和密碼');
+  else if(!c) toast(pw ? '個人帳本連上了，情侶帳本密碼不對' : '情侶帳本密碼不對');
+  else toast(pw ? '連線成功！' : '情侶帳本連上了（個人帳本留在這台裝置）');
+});
+$('#cfgUpload').addEventListener('click', async () => {
+  let total = 0;
+  for(const m of ['personal','couple']){
+    const local = (store.get('bk_records_' + m, []) || []).map(r => clean(r)).filter(Boolean);
+    if(!local.length || !cloudOn(m)) continue;
+    try{
+      for(let i = 0; i < local.length; i += 200){ await api(m, {action: 'add', records: local.slice(i, i + 200)}); }
+      store.set('bk_records_' + m, []); total += local.length;
+      await refresh(m, true);
+    }catch(e){ toast('上傳失敗：' + e.message); renderSync(); return; }
+  }
+  renderSync(); toast(`已上傳 ${total} 筆`);
+});
+$('#cfgClear').addEventListener('click', () => {
+  CFG = {url:'', pw:'', cpw:''}; store.set('bk_cfg', CFG);
+  $('#cfgUrl').value = ''; $('#cfgPw').value = ''; $('#cfgCpw').value = '';
+  SYNC.personal = SYNC.couple = 'off';
+  loadLocal('personal'); loadLocal('couple'); render(); toast('已中斷連線');
+});
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && cloudOn(S.mode)) refresh(S.mode, true);
+});
+if(cloudOn('personal')) refresh('personal', true);
+if(cloudOn('couple')) refresh('couple', true);
+}
+</script>
+</body>
+</html>
