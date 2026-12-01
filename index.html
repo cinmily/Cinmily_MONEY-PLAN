@@ -166,7 +166,7 @@ main.wrap{padding-top:calc(max(10px,env(safe-area-inset-top)) + 74px);padding-bo
 .copy[hidden]{display:none}
 .foot{text-align:center;color:var(--sub);font-size:13px;margin-top:6px}
 
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,160%);background:var(--yellow);border:var(--line);border-radius:999px;padding:8px 20px;color:var(--ink);box-shadow:3px 3px 0 var(--ink);transition:transform .3s;z-index:30;white-space:nowrap}
+.toast{max-width:calc(100vw - 32px);white-space:normal!important;text-align:center;position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,160%);background:var(--yellow);border:var(--line);border-radius:999px;padding:8px 20px;color:var(--ink);box-shadow:3px 3px 0 var(--ink);transition:transform .3s;z-index:30;white-space:nowrap}
 .toast.show{transform:translate(-50%,0)}
 
 /* 動畫 */
@@ -410,14 +410,21 @@ const S = {
 };
 /* 資料：雲端（Claude 資料庫）優先，沒有時存在這台裝置 */
 const DATA = {personal: [], couple: []};
-const SYNC = {personal: 'off', couple: 'off'};   // off | loading | ok | error
+const SYNC = {personal: 'off', couple: 'off'};
+const LASTERR = {personal: '', couple: ''};   // off | loading | ok | error
 let CFG = Object.assign({url:'', pw:'', cpw:''}, store.get('bk_cfg', {}) || {});
 const tokenOf = m => m === 'personal' ? CFG.pw : (CFG.cpw || CFG.pw);
 const cloudOn = m => !!(CFG.url && tokenOf(m));
+const normDate = v => {
+  const m = String(v ?? '').trim().replace(/^'/, '').match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+  return m ? `${m[1]}-${pad(m[2])}-${pad(m[3])}` : '';
+};
 const clean = (r, id) => {
-  if(!r || !/^\d{4}-\d\d-\d\d$/.test(String(r.date))) return null;
+  const date = r && normDate(r.date);
+  const rid = String(id ?? (r && r.id) ?? '').trim().replace(/^'/, '');
+  if(!date || !rid) return null;
   return {
-    id: String(id ?? r.id), t: Number(r.t) || 0, date: String(r.date),
+    id: rid, t: Number(r.t) || 0, date,
     type: r.type === 'income' ? 'income' : 'expense', amount: Math.max(0, Number(r.amount) || 0),
     cat: String(r.cat ?? ''), item: String(r.item ?? ''), pay: String(r.pay ?? ''),
     payer: String(r.payer ?? ''), note: String(r.note ?? '').slice(0, 60)
@@ -664,7 +671,7 @@ function bounce(){
 }
 function toast(t){
   const el = $('#toast'); el.textContent = t; el.classList.add('show');
-  clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), 1800);
+  clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), t.length > 16 ? 4500 : 1800);
 }
 function setDate(d){ S.date = d; S.armed = null; S.focus = null; renderDate(); renderData(); bounce(); }
 function shiftDay(n){ const d = new Date(S.date); d.setDate(d.getDate() + n); setDate(d); }
@@ -695,7 +702,7 @@ async function refresh(m, quiet){
     if(S.mode === m) renderData();
     renderSync(); return true;
   }catch(e){
-    SYNC[m] = 'error'; renderSync();
+    SYNC[m] = 'error'; LASTERR[m] = e.message; renderSync();
     if(!quiet) toast('同步失敗：' + e.message);
     return false;
   }
@@ -829,8 +836,8 @@ $('#cfgSave').addEventListener('click', async () => {
   CFG = {url, pw, cpw}; store.set('bk_cfg', CFG);
   loadLocal('personal'); loadLocal('couple'); renderData();
   const [p, c] = await Promise.all([refresh('personal', true), refresh('couple', true)]);
-  if(pw && !p) toast('個人帳本連不上，檢查網址和密碼');
-  else if(!c) toast(pw ? '個人帳本連上了，情侶帳本密碼不對' : '情侶帳本密碼不對');
+  if(pw && !p) toast('個人帳本連不上：' + LASTERR.personal);
+  else if(!c) toast((pw ? '個人帳本連上了，情侶帳本：' : '情侶帳本連不上：') + LASTERR.couple);
   else toast(pw ? '連線成功！' : '情侶帳本連上了（個人帳本留在這台裝置）');
 });
 $('#cfgUpload').addEventListener('click', async () => {
